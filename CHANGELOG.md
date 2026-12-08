@@ -1,3 +1,14 @@
+## v0.13.0
+
+ - reader speed: `player.speed(x)` ( event `speed` ), multiplied with the work's `rate()` on the player's own clock;
+   `rate()`, `at` and `drive` keep meaning the work's rate. With a host it is only recorded ( the host has its own ).
+   Control bar speed menu ( 0.5–2× ), keys `<` / `>`; hidden when a host is set.
+ - mute: `player.mute(on)`, `player.muted`, event `mute`, key `m`, a control bar button ( off by default ). The player
+   only records it; sound players follow it.
+ - `controls` option and `player.control(name, show)`: show / hide `speed`, `mute`, `captions`, `fullscreen`;
+   `controls: false` hides the bar.
+
+
 ## v0.12.0
 
  - waiting: `player.waiting` tells whether the work is waiting for the reader: `{kind: 'loop', span: [a, b]}` while

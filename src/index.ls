@@ -163,6 +163,8 @@ by-aspect = (v) ->
 # ---------- 互動 ----------
 # at() 的「經過」: 相鄰兩次前進超過這個秒數視為跳轉 ( 外層逐格驅動時, 分頁在背景會一次跳很多 )
 MAX_STEP = 1
+# 控制列的倍速選項
+SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2]
 clone-state = (s) -> if s => JSON.parse(JSON.stringify s) else {}
 # 標記可互動元素: 點擊、拖動、長按交給作品, 不觸發播放器的播放 / 暫停
 hit = (el) -> el.classList.add \lotion-hit; el
@@ -222,8 +224,11 @@ player = (opt = {}) ->
     playing: false
     last: null
     started: false
-    # 播放速率 ( 負數為倒播 ) 與 at() 登記的時間點
-    speed: 1
+    # 作品要求的播放速率 ( 負數為倒播, 見 rate ) 與 at() 登記的時間點
+    work-rate: 1
+    # 讀者的偏好: 倍速 ( 見 speed ) 與靜音 ( 見 mute ). 與作品的速率分開, 作品讀不到也不該改
+    reader-speed: 1
+    muted: false
     # 循環區段 [a, b], 由 loop(a, b) 設定
     span: null
     marks: []
@@ -296,12 +301,18 @@ player.prototype = Object.create(Object.prototype) <<<
       <div class="lotion-btn lotion-play"></div>
       <div class="lotion-time"></div>
       <div class="lotion-chapter"></div>
+      <div class="lotion-btn lotion-speed" title="播放速度 ( < / > )"><span></span><div class="lotion-menu"></div></div>
+      <div class="lotion-btn lotion-mute" title="靜音 ( m )"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+      stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/>
+      <path class="lotion-wave" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/><path class="lotion-cross" d="M10.5 6l4 4M14.5 6l-4 4"/></svg></div>
       <div class="lotion-btn lotion-cc" title="字幕 ( c )">CC</div>
       <div class="lotion-btn lotion-fs" title="全螢幕"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"
       stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></div>
     ''', r
     q = (n) ~> @bar.querySelector ".lotion-#n"
-    @el = {play: q(\play), fill: q(\fill), knob: q(\knob), time: q(\time), chapter: q(\chapter), track: q(\track), chapters: q(\chapters), fs: q(\fs), cc: q(\cc)}
+    @el = {play: q(\play), fill: q(\fill), knob: q(\knob), time: q(\time), chapter: q(\chapter), track: q(\track), chapters: q(\chapters), fs: q(\fs), cc: q(\cc), speed: q(\speed), mute: q(\mute)}
+    @el.speed.querySelector(\.lotion-menu).innerHTML = SPEEDS.map((v) -> "<div data-v=\"#v\">#{v}×</div>").join('')
+    @show-speed!
     @chapters.map ([t, name, meta]) ~>
       e = mk \lotion-ch, '', @el.chapters
       e.title = name + (if meta and meta.description => "\n#{meta.description}" else '')
@@ -309,6 +320,11 @@ player.prototype = Object.create(Object.prototype) <<<
     # 字幕放在舞台之外 ( 不隨舞台縮放, 不進入線上匯出的截圖 ), 位於視窗底部的安全區
     @el.captions = mk \lotion-captions, '', @viewport
     if !@caption-langs.length => @el.cc.remove!
+    # 控制列的項目: opt.controls = false 整條隱藏; 物件時逐項開關 ( 見 control )
+    c = @opt.controls
+    if c == false => @root.classList.add \lotion-no-bar
+    @shown = {speed: true, mute: false, captions: true, fullscreen: true} <<< (if c and typeof(c) == \object => c else {})
+    for k, v of @shown => @control k, v
     @root.classList.toggle \lotion-captions-on, @captions-on
     @bind!
     @watch-aspect!
@@ -388,6 +404,12 @@ player.prototype = Object.create(Object.prototype) <<<
     @el.play.addEventListener \click, (e) ~> e.stopPropagation!; @toggle!
     @el.fs.addEventListener \click, (e) ~> e.stopPropagation!; @fullscreen!
     @el.cc.addEventListener \click, (e) ~> e.stopPropagation!; @show-captions !@captions-on
+    @el.mute.addEventListener \click, (e) ~> e.stopPropagation!; @mute !@muted
+    @el.speed.addEventListener \click, (e) ~>
+      e.stopPropagation!
+      if (v = e.target.getAttribute(\data-v))? => @speed +v; @el.speed.classList.remove \lotion-open
+      else @el.speed.classList.toggle \lotion-open
+    document.addEventListener \pointerdown, (e) ~> if !@el.speed.contains(e.target) => @el.speed.classList.remove \lotion-open
     # 點在可互動元素 ( .lotion-hit ) 上的交給作品, 不切換播放
     @viewport.addEventListener \click, (e) ~>
       @root.focus!
@@ -411,6 +433,8 @@ player.prototype = Object.create(Object.prototype) <<<
       if e.code == \Space => e.preventDefault!; @toggle!
       else if e.key == \f => @fullscreen!
       else if e.key == \c and @caption-langs.length => @show-captions !@captions-on
+      else if e.key == \m and @shown.mute => @mute !@muted
+      else if (e.key == \> or e.key == \<) and @shown.speed and !@host => @step-speed(if e.key == \> => 1 else -1)
       else if e.key == \ArrowRight => @seek(starts.find((s) ~> s > @t + 0.05) ? @duration)
       else if e.key == \ArrowLeft => @seek(starts.filter((s) ~> s < @t - 0.5).pop! ? 0)
 
@@ -446,6 +470,7 @@ player.prototype = Object.create(Object.prototype) <<<
     @el.time.textContent = "#{@fmt t} / #{@fmt @duration}"
     @el.chapter.textContent = @el.chapter.title = if ch => ch.1 else ''
     @root.classList.toggle \lotion-playing, @playing
+    @root.classList.toggle \lotion-hosted, !!@host
     if (if ch => ci else -1) != (if @chapter => @chapter.index else -1)
       @chapter = if ch => {index: ci, t: ch.0, name: ch.1, meta: ch.2 or null} else null
       @fire \chapter, @chapter
@@ -459,7 +484,7 @@ player.prototype = Object.create(Object.prototype) <<<
   pass: (a, b) ->
     if !@playing or !@marks.length or a == b or (@render-mode and !@host) => return
     d = b - a
-    if Math.abs(d) > MAX_STEP or (@speed != 0 and (d > 0) != (@speed > 0)) => return
+    if Math.abs(d) > MAX_STEP or (@work-rate != 0 and (d > 0) != (@work-rate > 0)) => return
     dir = if d > 0 => 1 else -1
     due = @marks.filter (m) -> if dir > 0 => a < m.t and m.t <= b else b <= m.t and m.t < a
     due.sort (x, y) -> dir * (x.t - y.t)
@@ -539,14 +564,14 @@ player.prototype = Object.create(Object.prototype) <<<
     wrapped = false
     if @last?
       prev = @t
-      nt = prev + @speed * (now - @last) / 1000
+      nt = prev + @work-rate * @reader-speed * (now - @last) / 1000
       e = @edge prev, nt
       @_seek (if e? => e else nt)
       if !@playing or id != @clock => return
       # 回呼可能剛設定了區段 ( 如 at(b) 裡呼叫 loop(a, b) ), 以目前的區段判斷是否接回
       if (w = @wrap prev, nt)? => @_seek w, {jump: true}; wrapped = true
     @last = now
-    if !wrapped and ((@speed > 0 and @t >= @duration) or (@speed < 0 and @t <= 0)) => @_play false; return
+    if !wrapped and ((@work-rate > 0 and @t >= @duration) or (@work-rate < 0 and @t <= 0)) => @_play false; return
     requestAnimationFrame (n) ~> @tick n, id
 
   # 目前的循環範圍: 區段 [a, b] 優先, 其次是整支循環 ( opt.loop ) [0, duration]; 沒有為 null
@@ -608,8 +633,8 @@ player.prototype = Object.create(Object.prototype) <<<
   _play: (go = true) ->
     if !@started or @encoding => return
     go = !!go
-    if go and @speed >= 0 and @t >= @duration => @_seek 0, {jump: true}
-    if go and @speed < 0 and @t <= 0 => (if @loop-range! => @_seek @loop-range!.1, {jump: true} else go = false)
+    if go and @work-rate >= 0 and @t >= @duration => @_seek 0, {jump: true}
+    if go and @work-rate < 0 and @t <= 0 => (if @loop-range! => @_seek @loop-range!.1, {jump: true} else go = false)
     was = @playing
     @playing = go
     if go => @held = false
@@ -622,10 +647,45 @@ player.prototype = Object.create(Object.prototype) <<<
 
   # 播放速率: 小數為慢 / 快動作, 負數為倒播. 不帶參數時回傳目前速率. 設了 host 時改交給 host
   rate: (r) ->
-    if !arguments.length => return @speed
+    if !arguments.length => return @work-rate
     if @host => @host.rate r; return @
     @_rate r
     @
+  # 讀者的倍速 ( 正數 ): 沒有 host 時與作品的速率相乘來前進, rate() 仍回傳作品的速率.
+  # 設了 host 時只記下並送出事件, 由外層自己決定怎麼用. 不帶參數時回傳目前倍速. 送出 speed 事件
+  speed: (v) ->
+    if !arguments.length => return @reader-speed
+    v = +v
+    if !isFinite(v) or v <= 0 or v == @reader-speed => return @
+    @reader-speed = v
+    # 播放中改倍速: 從現在起以新的倍速前進
+    @show-speed!
+    @fire \speed, v
+    @
+  # 倍速選單的上一個 / 下一個值
+  step-speed: (d) ->
+    i = SPEEDS.indexOf @reader-speed
+    if i < 0 => i = SPEEDS.filter((v) ~> v < @reader-speed).length - (if d > 0 => 1 else 0)
+    @speed SPEEDS[clamp(i + d, 0, SPEEDS.length - 1)]
+  show-speed: ->
+    @el.speed.firstChild.textContent = "#{@reader-speed}×"
+    for e in @el.speed.querySelectorAll('[data-v]') => e.classList.toggle \lotion-on, +e.getAttribute(\data-v) == @reader-speed
+  # 讀者的靜音: 只記下 ( p.muted ) 並送出 mute 事件 ( true / false ). 聲音由作品或外層 ( 如 sfx ) 依此處理
+  mute: (v = true) ->
+    v = !!v
+    if v == @muted => return @
+    @muted = v
+    @root.classList.toggle \lotion-muted, v
+    @fire \mute, v
+    @
+  # 顯示 / 隱藏控制列的項目: speed、mute、captions、fullscreen. 如作品有聲音時 ( 或 sfx 接上時 ) control('mute', true)
+  # 設了 host 時倍速一律不顯示 ( 外層有自己的倍速 )
+  control: (name, show = true) ->
+    if !(name of @shown) => return @
+    @shown[name] = !!show
+    @root.classList.toggle "lotion-no-#name", !show
+    @
+
   # 循環區段: loop(a, b) 或 loop([a, b]) 設定, loop(false) / loop(null) 取消, loop() 回傳 [a, b] 或 null.
   # 區段優先於整支循環 ( opt.loop ). 設了 host 時改交給 host ( host.loop([a, b] | null) )
   loop: (a, b) ->
@@ -644,8 +704,8 @@ player.prototype = Object.create(Object.prototype) <<<
 
   _rate: (r) ->
     r = +r
-    if !isFinite(r) or r == @speed => return
-    @speed = r
+    if !isFinite(r) or r == @work-rate => return
+    @work-rate = r
     @fire \rate, r
 
   fullscreen: ->

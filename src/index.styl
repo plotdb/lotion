@@ -77,6 +77,61 @@
     background: var(--lotion-ink)
     border-color: var(--lotion-ink)
     color: #fff
+  // 靜音: 靜音時以叉取代聲波
+  .lotion-mute
+    background: transparent
+    color: var(--lotion-ink)
+    border: 1px solid var(--lotion-line)
+    .lotion-cross
+      display: none
+  &.lotion-muted .lotion-mute
+    .lotion-wave
+      display: none
+    .lotion-cross
+      display: inline
+  // 倍速: 按下時在上方展開選單
+  .lotion-speed
+    position: relative
+    width: auto
+    min-width: 28px
+    height: 28px
+    padding: 0 8px
+    border-radius: 6px
+    font: 600 13px/1 sans-serif
+    background: transparent
+    color: var(--lotion-ink)
+    border: 1px solid var(--lotion-line)
+  .lotion-menu
+    display: none
+    position: absolute
+    right: -1px
+    bottom: calc(100% + 8px)
+    z-index: 2
+    padding: 4px
+    background: var(--lotion-paper)
+    border: 1px solid var(--lotion-line)
+    border-radius: 8px
+    box-shadow: 0 4px 16px rgba(0,0,0,.12)
+    > div
+      padding: 6px 14px
+      border-radius: 4px
+      text-align: right
+      font-weight: 400
+      white-space: nowrap
+      &:hover
+        background: var(--lotion-bg)
+      &.lotion-on
+        font-weight: 700
+  .lotion-speed.lotion-open .lotion-menu
+    display: block
+  // 隱藏的控制列項目 ( opt.controls / control() ); 設了 host 時倍速由外層處理
+  &.lotion-no-bar .lotion-bar
+  &.lotion-no-speed .lotion-speed
+  &.lotion-hosted .lotion-speed
+  &.lotion-no-mute .lotion-mute
+  &.lotion-no-captions .lotion-cc
+  &.lotion-no-fullscreen .lotion-fs
+    display: none
   // 字幕: 在舞台外, 字級依視窗寬度 ( 容器查詢單位 ), 位於底部安全區. 可以 css 變數覆寫
   .lotion-viewport
     container-type: inline-size

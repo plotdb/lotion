@@ -1,5 +1,5 @@
 (function(){
-  var PI, sin, cos, exp, sqrt, round, clamp, lerp, ss, spring, presets, track, vis, bump, typing, hex, mixc, rgb, mk, put, txt, NS, svg, langState, matchLang, urlLang, decideLang, pick, aspectState, aspectRatios, urlAspect, standalone, fitAspect, decideAspect, byAspect, MAX_STEP, cloneState, hit, player, ref$, libs, libCache, lib, encode, vttTime, vttParseTime, vtt, doc, lotion;
+  var PI, sin, cos, exp, sqrt, round, clamp, lerp, ss, spring, presets, track, vis, bump, typing, hex, mixc, rgb, mk, put, txt, NS, svg, langState, matchLang, urlLang, decideLang, pick, aspectState, aspectRatios, urlAspect, standalone, fitAspect, decideAspect, byAspect, MAX_STEP, SPEEDS, cloneState, hit, player, ref$, libs, libCache, lib, encode, vttTime, vttParseTime, vtt, doc, lotion;
   PI = Math.PI, sin = Math.sin, cos = Math.cos, exp = Math.exp, sqrt = Math.sqrt, round = Math.round;
   clamp = function(v, a, b){
     a == null && (a = 0);
@@ -340,6 +340,7 @@
     return v[k];
   };
   MAX_STEP = 1;
+  SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
   cloneState = function(s){
     if (s) {
       return JSON.parse(JSON.stringify(s));
@@ -369,7 +370,9 @@
     this.playing = false;
     this.last = null;
     this.started = false;
-    this.speed = 1;
+    this.workRate = 1;
+    this.readerSpeed = 1;
+    this.muted = false;
     this.span = null;
     this.marks = [];
     this.host = null;
@@ -448,7 +451,7 @@
     }
   };
   player.prototype = (ref$ = Object.create(Object.prototype), ref$.constructor = player, ref$.init = function(){
-    var r, ref$, html, q, this$ = this;
+    var r, ref$, html, q, c, k, v, this$ = this;
     r = this.root;
     r.classList.add('lotion');
     if (this.interactive) {
@@ -474,7 +477,7 @@
       html = typeof this.opt.loading === 'string' ? this.opt.loading : '<div class="lotion-spinner"></div>';
       this.loading = mk('lotion-loading-screen', html, this.viewport);
     }
-    this.bar = mk('lotion-bar', '<div class="lotion-track"><div class="lotion-rail"></div><div class="lotion-fill"></div>\n<div class="lotion-chapters"></div><div class="lotion-knob"></div></div>\n<div class="lotion-btn lotion-play"></div>\n<div class="lotion-time"></div>\n<div class="lotion-chapter"></div>\n<div class="lotion-btn lotion-cc" title="字幕 ( c )">CC</div>\n<div class="lotion-btn lotion-fs" title="全螢幕"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"\nstroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></div>', r);
+    this.bar = mk('lotion-bar', '<div class="lotion-track"><div class="lotion-rail"></div><div class="lotion-fill"></div>\n<div class="lotion-chapters"></div><div class="lotion-knob"></div></div>\n<div class="lotion-btn lotion-play"></div>\n<div class="lotion-time"></div>\n<div class="lotion-chapter"></div>\n<div class="lotion-btn lotion-speed" title="播放速度 ( < / > )"><span></span><div class="lotion-menu"></div></div>\n<div class="lotion-btn lotion-mute" title="靜音 ( m )"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"\nstroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/>\n<path class="lotion-wave" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/><path class="lotion-cross" d="M10.5 6l4 4M14.5 6l-4 4"/></svg></div>\n<div class="lotion-btn lotion-cc" title="字幕 ( c )">CC</div>\n<div class="lotion-btn lotion-fs" title="全螢幕"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"\nstroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></div>', r);
     q = function(n){
       return this$.bar.querySelector(".lotion-" + n);
     };
@@ -487,8 +490,14 @@
       track: q('track'),
       chapters: q('chapters'),
       fs: q('fs'),
-      cc: q('cc')
+      cc: q('cc'),
+      speed: q('speed'),
+      mute: q('mute')
     };
+    this.el.speed.querySelector('.lotion-menu').innerHTML = SPEEDS.map(function(v){
+      return "<div data-v=\"" + v + "\">" + v + "×</div>";
+    }).join('');
+    this.showSpeed();
     this.chapters.map(function(arg$){
       var t, name, meta, e;
       t = arg$[0], name = arg$[1], meta = arg$[2];
@@ -499,6 +508,22 @@
     this.el.captions = mk('lotion-captions', '', this.viewport);
     if (!this.captionLangs.length) {
       this.el.cc.remove();
+    }
+    c = this.opt.controls;
+    if (c === false) {
+      this.root.classList.add('lotion-no-bar');
+    }
+    this.shown = import$({
+      speed: true,
+      mute: false,
+      captions: true,
+      fullscreen: true
+    }, c && typeof c === 'object'
+      ? c
+      : {});
+    for (k in ref$ = this.shown) {
+      v = ref$[k];
+      this.control(k, v);
     }
     this.root.classList.toggle('lotion-captions-on', this.captionsOn);
     this.bind();
@@ -661,6 +686,25 @@
       e.stopPropagation();
       return this$.showCaptions(!this$.captionsOn);
     });
+    this.el.mute.addEventListener('click', function(e){
+      e.stopPropagation();
+      return this$.mute(!this$.muted);
+    });
+    this.el.speed.addEventListener('click', function(e){
+      var v;
+      e.stopPropagation();
+      if ((v = e.target.getAttribute('data-v')) != null) {
+        this$.speed(+v);
+        return this$.el.speed.classList.remove('lotion-open');
+      } else {
+        return this$.el.speed.classList.toggle('lotion-open');
+      }
+    });
+    document.addEventListener('pointerdown', function(e){
+      if (!this$.el.speed.contains(e.target)) {
+        return this$.el.speed.classList.remove('lotion-open');
+      }
+    });
     this.viewport.addEventListener('click', function(e){
       this$.root.focus();
       if (e.target.closest && e.target.closest('.lotion-hit')) {
@@ -706,6 +750,12 @@
         return this$.fullscreen();
       } else if (e.key === 'c' && this$.captionLangs.length) {
         return this$.showCaptions(!this$.captionsOn);
+      } else if (e.key === 'm' && this$.shown.mute) {
+        return this$.mute(!this$.muted);
+      } else if ((e.key === '>' || e.key === '<') && this$.shown.speed && !this$.host) {
+        return this$.stepSpeed(e.key === '>'
+          ? 1
+          : -1);
       } else if (e.key === 'ArrowRight') {
         return this$.seek((ref$ = starts.find(function(s){
           return s > this$.t + 0.05;
@@ -765,6 +815,7 @@
     this.el.time.textContent = this.fmt(t) + " / " + this.fmt(this.duration);
     this.el.chapter.textContent = this.el.chapter.title = ch ? ch[1] : '';
     this.root.classList.toggle('lotion-playing', this.playing);
+    this.root.classList.toggle('lotion-hosted', !!this.host);
     if ((ch
       ? ci
       : -1) !== (this.chapter
@@ -790,7 +841,7 @@
       return;
     }
     d = b - a;
-    if (Math.abs(d) > MAX_STEP || (this.speed !== 0 && d > 0 !== this.speed > 0)) {
+    if (Math.abs(d) > MAX_STEP || (this.workRate !== 0 && d > 0 !== this.workRate > 0)) {
       return;
     }
     dir = d > 0
@@ -949,7 +1000,7 @@
     wrapped = false;
     if (this.last != null) {
       prev = this.t;
-      nt = prev + this.speed * (now - this.last) / 1000;
+      nt = prev + this.workRate * this.readerSpeed * (now - this.last) / 1000;
       e = this.edge(prev, nt);
       this._seek(e != null ? e : nt);
       if (!this.playing || id !== this.clock) {
@@ -963,7 +1014,7 @@
       }
     }
     this.last = now;
-    if (!wrapped && ((this.speed > 0 && this.t >= this.duration) || (this.speed < 0 && this.t <= 0))) {
+    if (!wrapped && ((this.workRate > 0 && this.t >= this.duration) || (this.workRate < 0 && this.t <= 0))) {
       this._play(false);
       return;
     }
@@ -1061,12 +1112,12 @@
       return;
     }
     go = !!go;
-    if (go && this.speed >= 0 && this.t >= this.duration) {
+    if (go && this.workRate >= 0 && this.t >= this.duration) {
       this._seek(0, {
         jump: true
       });
     }
-    if (go && this.speed < 0 && this.t <= 0) {
+    if (go && this.workRate < 0 && this.t <= 0) {
       if (this.loopRange()) {
         this._seek(this.loopRange()[1], {
           jump: true
@@ -1095,13 +1146,60 @@
     }
   }, ref$.rate = function(r){
     if (!arguments.length) {
-      return this.speed;
+      return this.workRate;
     }
     if (this.host) {
       this.host.rate(r);
       return this;
     }
     this._rate(r);
+    return this;
+  }, ref$.speed = function(v){
+    if (!arguments.length) {
+      return this.readerSpeed;
+    }
+    v = +v;
+    if (!isFinite(v) || v <= 0 || v === this.readerSpeed) {
+      return this;
+    }
+    this.readerSpeed = v;
+    this.showSpeed();
+    this.fire('speed', v);
+    return this;
+  }, ref$.stepSpeed = function(d){
+    var i, this$ = this;
+    i = SPEEDS.indexOf(this.readerSpeed);
+    if (i < 0) {
+      i = SPEEDS.filter(function(v){
+        return v < this$.readerSpeed;
+      }).length - (d > 0 ? 1 : 0);
+    }
+    return this.speed(SPEEDS[clamp(i + d, 0, SPEEDS.length - 1)]);
+  }, ref$.showSpeed = function(){
+    var i$, ref$, len$, e, results$ = [];
+    this.el.speed.firstChild.textContent = this.readerSpeed + "×";
+    for (i$ = 0, len$ = (ref$ = this.el.speed.querySelectorAll('[data-v]')).length; i$ < len$; ++i$) {
+      e = ref$[i$];
+      results$.push(e.classList.toggle('lotion-on', +e.getAttribute('data-v') === this.readerSpeed));
+    }
+    return results$;
+  }, ref$.mute = function(v){
+    v == null && (v = true);
+    v = !!v;
+    if (v === this.muted) {
+      return this;
+    }
+    this.muted = v;
+    this.root.classList.toggle('lotion-muted', v);
+    this.fire('mute', v);
+    return this;
+  }, ref$.control = function(name, show){
+    show == null && (show = true);
+    if (!(name in this.shown)) {
+      return this;
+    }
+    this.shown[name] = !!show;
+    this.root.classList.toggle("lotion-no-" + name, !show);
     return this;
   }, ref$.loop = function(a, b){
     var v;
@@ -1130,10 +1228,10 @@
     return this.updateWait();
   }, ref$._rate = function(r){
     r = +r;
-    if (!isFinite(r) || r === this.speed) {
+    if (!isFinite(r) || r === this.workRate) {
       return;
     }
-    this.speed = r;
+    this.workRate = r;
     return this.fire('rate', r);
   }, ref$.fullscreen = function(){
     var d;
