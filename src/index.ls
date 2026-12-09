@@ -274,7 +274,16 @@ player = (opt = {}) ->
   else (match-lang(@lang, @caption-langs) ? @caption-langs.0 ? null)
   @captions-on = if @render-mode => !!(opt.burnCaptions or /[?&]captions\b/.test location.search) else !opt.captionsBurned
   @init!
+  # 給外掛 ( 如音效 ) 取得實例: lotion.players 為已建立的實例, player.on('create', cb) 在之後建立時呼叫
+  # ( init 之後、start 之前, 事件與控制列已可用 )
+  players.push @
+  for cb in creates.slice! => cb @
   @
+
+players = []
+creates = []
+player['on'] = (name, cb) -> (if name == \create => creates.push cb); player
+player['off'] = (name, cb) -> (if name == \create and (i = creates.indexOf cb) >= 0 => creates.splice i, 1); player
 
 player.prototype = Object.create(Object.prototype) <<<
   constructor: player
@@ -477,6 +486,8 @@ player.prototype = Object.create(Object.prototype) <<<
     @update-caption!
     @fire \time, t
     @update-wait!
+    # 這一步完成後 ( waiting 已更新 ): jump 為跳轉 ( 拖曳、seek(t)、循環接回 ), wrap 為循環接回
+    @fire \seek, {t, prev, jump: !!o.jump, wrap: !!o.wrap}
     if !o.jump => @pass prev, t
 
   # 播放經過的時間點: 播放中、方向與速率相同、一步不超過 MAX_STEP 秒, 才算連續經過 ( 見 README > Interaction )
@@ -569,7 +580,7 @@ player.prototype = Object.create(Object.prototype) <<<
       @_seek (if e? => e else nt)
       if !@playing or id != @clock => return
       # 回呼可能剛設定了區段 ( 如 at(b) 裡呼叫 loop(a, b) ), 以目前的區段判斷是否接回
-      if (w = @wrap prev, nt)? => @_seek w, {jump: true}; wrapped = true
+      if (w = @wrap prev, nt)? => @_seek w, {jump: true, wrap: true}; wrapped = true
     @last = now
     if !wrapped and ((@work-rate > 0 and @t >= @duration) or (@work-rate < 0 and @t <= 0)) => @_play false; return
     requestAnimationFrame (n) ~> @tick n, id
@@ -891,7 +902,7 @@ doc =
 
 lotion = {
   doc, vtt, lang: decide-lang, t: pick, aspect: decide-aspect, byAspect: by-aspect, hit, clamp, lerp, ss, spring, presets, track, vis, bump, typing
-  hex, mixc, rgb, mk, put, txt, svg, player, encode, libs, lib
+  hex, mixc, rgb, mk, put, txt, svg, player, players, encode, libs, lib
 }
 
 if module? => module.exports = lotion

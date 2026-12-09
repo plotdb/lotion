@@ -1,5 +1,5 @@
 (function(){
-  var PI, sin, cos, exp, sqrt, round, clamp, lerp, ss, spring, presets, track, vis, bump, typing, hex, mixc, rgb, mk, put, txt, NS, svg, langState, matchLang, urlLang, decideLang, pick, aspectState, aspectRatios, urlAspect, standalone, fitAspect, decideAspect, byAspect, MAX_STEP, SPEEDS, cloneState, hit, player, ref$, libs, libCache, lib, encode, vttTime, vttParseTime, vtt, doc, lotion;
+  var PI, sin, cos, exp, sqrt, round, clamp, lerp, ss, spring, presets, track, vis, bump, typing, hex, mixc, rgb, mk, put, txt, NS, svg, langState, matchLang, urlLang, decideLang, pick, aspectState, aspectRatios, urlAspect, standalone, fitAspect, decideAspect, byAspect, MAX_STEP, SPEEDS, cloneState, hit, player, players, creates, ref$, libs, libCache, lib, encode, vttTime, vttParseTime, vtt, doc, lotion;
   PI = Math.PI, sin = Math.sin, cos = Math.cos, exp = Math.exp, sqrt = Math.sqrt, round = Math.round;
   clamp = function(v, a, b){
     a == null && (a = 0);
@@ -353,7 +353,7 @@
     return el;
   };
   player = function(opt){
-    var m, e, c, tracks, ref$, k, v, sz, this$ = this;
+    var m, e, c, tracks, ref$, k, v, sz, i$, len$, cb, this$ = this;
     opt == null && (opt = {});
     this.opt = opt;
     this.root = typeof opt.root === 'string'
@@ -445,10 +445,30 @@
       ? !!(opt.burnCaptions || /[?&]captions\b/.test(location.search))
       : !opt.captionsBurned;
     this.init();
+    players.push(this);
+    for (i$ = 0, len$ = (ref$ = creates.slice()).length; i$ < len$; ++i$) {
+      cb = ref$[i$];
+      cb(this);
+    }
     return this;
     function fn$(a, b){
       return a[0] - b[0];
     }
+  };
+  players = [];
+  creates = [];
+  player['on'] = function(name, cb){
+    if (name === 'create') {
+      creates.push(cb);
+    }
+    return player;
+  };
+  player['off'] = function(name, cb){
+    var i;
+    if (name === 'create' && (i = creates.indexOf(cb)) >= 0) {
+      creates.splice(i, 1);
+    }
+    return player;
   };
   player.prototype = (ref$ = Object.create(Object.prototype), ref$.constructor = player, ref$.init = function(){
     var r, ref$, html, q, c, k, v, this$ = this;
@@ -832,6 +852,12 @@
     this.updateCaption();
     this.fire('time', t);
     this.updateWait();
+    this.fire('seek', {
+      t: t,
+      prev: prev,
+      jump: !!o.jump,
+      wrap: !!o.wrap
+    });
     if (!o.jump) {
       return this.pass(prev, t);
     }
@@ -1008,7 +1034,8 @@
       }
       if ((w = this.wrap(prev, nt)) != null) {
         this._seek(w, {
-          jump: true
+          jump: true,
+          wrap: true
         });
         wrapped = true;
       }
@@ -1592,6 +1619,7 @@
     txt: txt,
     svg: svg,
     player: player,
+    players: players,
     encode: encode,
     libs: libs,
     lib: lib

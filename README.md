@@ -87,6 +87,10 @@ for interaction `set(key, value)`, `reset()`, `redraw()`, `at(t, fn)`, `loop(a, 
 `speed(x)`, `mute(on = true)`, `control(name, show)` ( see Reader Speed and Mute ).
 `player.ready` is a promise resolved by `start()`.
 
+For plugins ( a sound player ) that follow every player on the page: `lotion.players` lists the players created so
+far, and `lotion.player.on('create', cb)` calls `cb(player)` for each one created later, right after construction
+and before `start()` ( events, `control()` and `on()` work already ). `lotion.player.off('create', cb)` removes it.
+
 player state: `t`, `playing`, `chapter` ( `{index, t, name, meta}` or `null` ), `caption`
 ( `{t0, t1, text, meta, lang}` or `null` ), `captionsOn`, `captionLang`, `captionLangs`, `lang` and `langs`
 ( `null` and `[]` when the work declares no languages ), `doc`, `docs`, `state`, `interactive`, `muted`, `host`,
@@ -95,6 +99,8 @@ player state: `t`, `playing`, `chapter` ( `{index, t, name, meta}` or `null` ), 
 events ( `player.on(name, cb)` ):
 
  - `time`: every seek, with `t`.
+ - `seek`: after every seek is done ( `waiting` already updated ), with `{t, prev, jump, wrap}`: `jump` for a jump
+   ( dragging, `seek(t)`, a loop wrapping ), `wrap` for a loop wrapping; both `false` for a playback step.
  - `chapter`: the current chapter changed, with `player.chapter`.
  - `caption`: the shown caption changed ( including to `null` ), with `player.caption`. Fired whether captions
    are on or off, so a page can read them anyway ( search, transcripts ).

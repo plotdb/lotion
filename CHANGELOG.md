@@ -1,5 +1,8 @@
-## v0.13.1
+## v0.14.0
 
+ - `lotion.players` and `lotion.player.on('create', cb)` ( after construction, before `start()` ), so plugins such as
+   sound players find every player without patching the prototype.
+ - event `seek`, `{t, prev, jump, wrap}`, fired once a seek is done ( `waiting` already updated ).
  - mute with a host: the mute button is hidden and the `m` key is ignored, like speed; the host calls `mute(on)`
    so `muted` follows its own control.
 
