@@ -1,3 +1,9 @@
+## v0.13.1
+
+ - mute with a host: the mute button is hidden and the `m` key is ignored, like speed; the host calls `mute(on)`
+   so `muted` follows its own control.
+
+
 ## v0.13.0
 
  - reader speed: `player.speed(x)` ( event `speed` ), multiplied with the work's `rate()` on the player's own clock;

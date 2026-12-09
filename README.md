@@ -124,7 +124,9 @@ These are the reader's preferences, kept apart from the work's own `rate()`:
    unchanged. With a host it is only recorded and fires `speed`: the host applies its own speed, and the control bar
    hides the speed menu. `speed()` returns the current value. Works should not call it.
  - `mute(on = true)`: sets `player.muted` and fires `mute`. The player makes no sound itself; whatever plays the
-   work's sound ( the work, a sound plugin, the host ) follows `muted` and the `speed` / `rate` events.
+   work's sound ( the work, a sound plugin, the host ) follows `muted` and the `speed` / `rate` events. The mute
+   button is off by default ( `control('mute')` shows it ). With a host the host owns mute: the button is hidden and
+   the `m` key does nothing, so the state follows the host's own control ( it calls `mute(on)` ).
 
 ### Captions
 

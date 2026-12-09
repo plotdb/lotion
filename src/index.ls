@@ -433,7 +433,7 @@ player.prototype = Object.create(Object.prototype) <<<
       if e.code == \Space => e.preventDefault!; @toggle!
       else if e.key == \f => @fullscreen!
       else if e.key == \c and @caption-langs.length => @show-captions !@captions-on
-      else if e.key == \m and @shown.mute => @mute !@muted
+      else if e.key == \m and @shown.mute and !@host => @mute !@muted
       else if (e.key == \> or e.key == \<) and @shown.speed and !@host => @step-speed(if e.key == \> => 1 else -1)
       else if e.key == \ArrowRight => @seek(starts.find((s) ~> s > @t + 0.05) ? @duration)
       else if e.key == \ArrowLeft => @seek(starts.filter((s) ~> s < @t - 0.5).pop! ? 0)

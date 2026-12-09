@@ -124,10 +124,11 @@
         font-weight: 700
   .lotion-speed.lotion-open .lotion-menu
     display: block
-  // 隱藏的控制列項目 ( opt.controls / control() ); 設了 host 時倍速由外層處理
+  // 隱藏的控制列項目 ( opt.controls / control() ); 設了 host 時倍速與靜音由外層處理
   &.lotion-no-bar .lotion-bar
   &.lotion-no-speed .lotion-speed
   &.lotion-hosted .lotion-speed
+  &.lotion-hosted .lotion-mute
   &.lotion-no-mute .lotion-mute
   &.lotion-no-captions .lotion-cc
   &.lotion-no-fullscreen .lotion-fs

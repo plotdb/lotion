@@ -750,7 +750,7 @@
         return this$.fullscreen();
       } else if (e.key === 'c' && this$.captionLangs.length) {
         return this$.showCaptions(!this$.captionsOn);
-      } else if (e.key === 'm' && this$.shown.mute) {
+      } else if (e.key === 'm' && this$.shown.mute && !this$.host) {
         return this$.mute(!this$.muted);
       } else if ((e.key === '>' || e.key === '<') && this$.shown.speed && !this$.host) {
         return this$.stepSpeed(e.key === '>'
