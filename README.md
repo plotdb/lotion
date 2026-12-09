@@ -76,16 +76,21 @@ player options:
  - `state`: initial state of an interactive work, a JSON-serializable object. Also the state used in `?render`.
  - `loading`: what to show before `start()`. default `true` ( a spinner ); a string is used as custom html;
    `false` shows nothing.
+ - `controls`: which control bar items to show, `{speed, mute, captions, fullscreen}`; default speed, captions and
+   fullscreen on, mute off. `false` hides the whole bar ( a page drawing its own controls ). `player.control(name,
+   show = true)` changes one later, e.g. a work with sound ( or a sound plugin attaching ) calls `control('mute')`.
 
 player methods: `start()`, `seek(t)`, `play(go = true)`, `pause()`, `toggle()`, `rate(r)`, `fullscreen()`,
 `encode(opt)` ( see Online Export ), `showCaptions(on = true)`, `setCaptionLang(lang)`, `on(name, cb)`, `off(name, cb)`;
 for interaction `set(key, value)`, `reset()`, `redraw()`, `at(t, fn)`, `loop(a, b)`, `emit(name, data)`
 ( see Interaction, Loops ).
+`speed(x)`, `mute(on = true)`, `control(name, show)` ( see Reader Speed and Mute ).
 `player.ready` is a promise resolved by `start()`.
 
 player state: `t`, `playing`, `chapter` ( `{index, t, name, meta}` or `null` ), `caption`
 ( `{t0, t1, text, meta, lang}` or `null` ), `captionsOn`, `captionLang`, `captionLangs`, `lang` and `langs`
-( `null` and `[]` when the work declares no languages ), `doc`, `docs`, `state`, `interactive`, `host`, `drive`.
+( `null` and `[]` when the work declares no languages ), `doc`, `docs`, `state`, `interactive`, `muted`, `host`,
+`drive`.
 
 events ( `player.on(name, cb)` ):
 
@@ -96,6 +101,7 @@ events ( `player.on(name, cb)` ):
  - `captions`: captions turned on / off or switched language, with `{on, lang}`.
  - `play`, `pause`: playback started or stopped ( by anyone: the reader, the work, the end of the timeline ).
  - `rate`: the playback rate changed, with the rate.
+ - `speed`: the reader's speed changed, with the speed. `mute`: the reader muted / unmuted, with `true` / `false`.
  - `loop`: the loop section changed, with `[a, b]` or `null`.
  - `state`: the state changed ( `set` or `reset` ), with `player.state`.
  - `emit`: any custom event sent by `emit(name, data)`, with `{name, data}`; the event `name` itself fires too.
@@ -107,7 +113,18 @@ So build the scene, finish whatever it waits for, then call `start()`:
 
     Promise.all([document.fonts.ready, prepare!]).then -> p.start!
 Keys ( when the player is focused ): `space` play / pause, `←` / `→` previous / next chapter, `f` fullscreen,
-`c` captions on / off.
+`c` captions on / off, `<` / `>` slower / faster, `m` mute ( when shown ).
+
+#### Reader Speed and Mute
+
+These are the reader's preferences, kept apart from the work's own `rate()`:
+
+ - `speed(x)`: the reader's playback speed, positive ( the control bar offers 0.5, 0.75, 1, 1.25, 1.5, 2 ). Without a
+   host the player advances at `rate() × speed()`; `rate()` still returns the work's rate, and `at` / `drive` are
+   unchanged. With a host it is only recorded and fires `speed`: the host applies its own speed, and the control bar
+   hides the speed menu. `speed()` returns the current value. Works should not call it.
+ - `mute(on = true)`: sets `player.muted` and fires `mute`. The player makes no sound itself; whatever plays the
+   work's sound ( the work, a sound plugin, the host ) follows `muted` and the `speed` / `rate` events.
 
 ### Captions
 

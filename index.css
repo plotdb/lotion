@@ -83,6 +83,68 @@
   border-color: var(--lotion-ink);
   color: #fff;
 }
+.lotion .lotion-mute {
+  background: transparent;
+  color: var(--lotion-ink);
+  border: 1px solid var(--lotion-line);
+}
+.lotion .lotion-mute .lotion-cross {
+  display: none;
+}
+.lotion.lotion-muted .lotion-mute .lotion-wave {
+  display: none;
+}
+.lotion.lotion-muted .lotion-mute .lotion-cross {
+  display: inline;
+}
+.lotion .lotion-speed {
+  position: relative;
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 600 13px/1 sans-serif;
+  background: transparent;
+  color: var(--lotion-ink);
+  border: 1px solid var(--lotion-line);
+}
+.lotion .lotion-menu {
+  display: none;
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  padding: 4px;
+  background: var(--lotion-paper);
+  border: 1px solid var(--lotion-line);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+.lotion .lotion-menu > div {
+  padding: 6px 14px;
+  border-radius: 4px;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.lotion .lotion-menu > div:hover {
+  background: var(--lotion-bg);
+}
+.lotion .lotion-menu > div.lotion-on {
+  font-weight: 700;
+}
+.lotion .lotion-speed.lotion-open .lotion-menu {
+  display: block;
+}
+.lotion.lotion-no-bar .lotion-bar,
+.lotion.lotion-no-speed .lotion-speed,
+.lotion.lotion-hosted .lotion-speed,
+.lotion.lotion-no-mute .lotion-mute,
+.lotion.lotion-no-captions .lotion-cc,
+.lotion.lotion-no-fullscreen .lotion-fs {
+  display: none;
+}
 .lotion .lotion-viewport {
   container-type: inline-size;
 }
